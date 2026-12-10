@@ -3,8 +3,8 @@
   "suburbs": 73,
   "streets": 691,
   "matched": 1085,
-  "published_streets": 87,
-  "published_street_activities": 400,
+  "published_streets": 674,
+  "published_street_activities": 1085,
   "merchant_labels": 308,
   "promotion_events": 230,
   "toll_records": 5,
@@ -16,5 +16,6 @@
   "duplicate_ids": 3,
   "nonpositive_distance": 0,
   "nonpositive_duration": 0,
-  "min_count": 3
+  "min_count": 3,
+  "street_min_count": 1
 }

@@ -64,7 +64,7 @@ elif page=='Melbourne map':
     st.subheader('Melbourne · Delivery atlas');st.caption('All published dates · zoom and pan freely. Street points represent public road midpoints, not customer locations.')
     stg=read('streets');base=read('suburbs');geo=read('suburb_points');mode='Street points' if len(stg) else 'Suburb bubbles'
     with st.expander('Map settings · more views and colours',expanded=False):
-        mode=st.selectbox('Map view',['Street points','Street lines','Street heatmap','Area grid','Suburb bubbles','Suburb flows'],index=0 if len(stg) else 4);metric=st.selectbox('Colour metric',list(METRICS),format_func=METRICS.get);style=st.selectbox('Basemap',['carto-darkmatter','carto-positron','open-street-map','white-bg']);levels=st.toggle('10 discrete colour bands',True);minimum=st.number_input('Minimum activities',3,1000,3);radius=st.slider('Heat radius',10,80,30,5);cell=st.select_slider('Grid size (metres)',options=[500,1000,2000],value=1000);subs=st.multiselect('Suburbs (street and suburb views)',sorted(base.suburb.unique()))
+        mode=st.selectbox('Map view',['Street points','Street lines','Street heatmap','Area grid','Suburb bubbles','Suburb flows'],index=0 if len(stg) else 4);metric=st.selectbox('Colour metric',list(METRICS),format_func=METRICS.get);style=st.selectbox('Basemap',['carto-darkmatter','carto-positron','open-street-map','white-bg']);levels=st.toggle('10 discrete colour bands',True);minimum=st.number_input('Minimum activities',1,1000,1);radius=st.slider('Heat radius',10,80,30,5);cell=st.select_slider('Grid size (metres)',options=[500,1000,2000],value=1000);subs=st.multiselect('Suburbs (street and suburb views)',sorted(base.suburb.unique()))
     metrics([('Total activities',num(meta['activities'])),('Named streets in source',num(meta['streets'])),('Destination suburbs',num(meta['suburbs'])),('Local street matching',f"{meta['matched']/max(meta['activities'],1):.1%}")])
     def filt(g):
         g=rates(g,cost);g=g[g.activities.ge(minimum)&g[metric].notna()];return g[g.suburb.isin(subs)] if subs and 'suburb' in g else g
@@ -77,16 +77,16 @@ elif page=='Melbourne map':
                 roads=json.loads((ROOT/'roads.json').read_text());lookup={}
                 for r in roads:lookup.setdefault((r['key'],r['street_key']),[]).append(r)
                 fig=map_lines(g,lookup,metric,style)
-        st.caption(f'{len(g):,} named street groups shown · {int(g.activities.sum()):,} activities. Streets with fewer than three activities are not published.')
+        st.caption(f'{len(g):,} named street groups shown · {int(g.activities.sum()):,} activities. All matched streets can appear in the frequency view. Other street metrics require at least three activities.')
     elif mode=='Street heatmap':
         # Smooth coarse aggregated cells, not customer-linked street points.
         g=read('grid_500');g=g[g.activities.ge(minimum)]
         if len(g):fig=px.density_map(g,lat='lat',lon='lon',z='activities',radius=radius,color_continuous_scale=stepped_scale() if levels else 'Teal');map_layout(fig,g.lat,g.lon,style)
-        st.caption('Smoothed 500 m cell counts; density always uses frequency. Suburb filters do not apply.')
+        st.caption('Smoothed 500 m cell counts; cells with fewer than three activities are omitted. Density always uses frequency. Suburb filters do not apply.')
     elif mode=='Area grid':
         g=filt(read('grid_'+str(cell)))
         if len(g):fig=grid_map(g,metric,cell,style,levels)
-        st.caption('Aggregated road reference points; cell boundaries are approximate. Suburb filters do not apply.')
+        st.caption('Aggregated road reference points; cells with fewer than three activities are omitted. Cell boundaries are approximate. Suburb filters do not apply.')
     elif mode=='Suburb bubbles':
         g=filt(geo);g['label']=g.suburb
         if len(g):fig=map_points(g,metric,style,levels)
@@ -95,7 +95,7 @@ elif page=='Melbourne map':
         if len(g):fig=flow_map(g,style)
         st.caption('Consecutive recorded destination suburbs within 60 minutes; straight lines are not actual driving routes. Suburb and colour filters do not apply.')
     if fig is not None:st.plotly_chart(fig,width='stretch',theme=None,config={'displaylogo':False,'scrollZoom':True})
-    else:st.info('No published groups match these settings. Try another view or lower the minimum to three.')
+    else:st.info('No published groups match these settings. Try another view or lower the minimum to one.')
     with st.expander('Street and suburb rankings'):
         st.subheader('Most served streets');table(display(rates(stg,cost).sort_values('activities',ascending=False),['street_label','suburb']));st.subheader('Suburbs');table(display(rates(base,cost).sort_values('activities',ascending=False),['suburb']))
     st.caption('Vicmap Transport, State of Victoria (CC BY 4.0) · GeoNames (CC BY 3.0). [Data sources and methodology](https://discover.data.vic.gov.au/dataset/vicmap-transport) · [Locality data](https://www.geonames.org/export/zip/).')

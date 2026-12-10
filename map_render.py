@@ -31,7 +31,7 @@ def map_layout(fig,lat,lon,style,zoom=None):
     return fig
 
 def map_points(g,metric,style,levels):
-    lo,hi=limits(g[metric]);fig=px.scatter_map(g,lat='lat',lon='lon',size='activities',size_max=35,color=metric,hover_name='label',hover_data={'lat':False,'lon':False,'activities':True,'earnings':':.2f','earnings_km':':.2f','earnings_hour':':.2f'},color_continuous_scale=stepped_scale() if levels else 'Teal',range_color=(lo,hi),labels=METRICS)
+    lo,hi=limits(g[metric]);fig=px.scatter_map(g,lat='lat',lon='lon',size='activities',size_max=35,color=metric,hover_name='label',hover_data={'lat':False,'lon':False,'activities':True,**({} if metric=='activities' else {'earnings':':.2f','earnings_km':':.2f','earnings_hour':':.2f'})},color_continuous_scale=stepped_scale() if levels else 'Teal',range_color=(lo,hi),labels=METRICS)
     fig.update_traces(marker=dict(opacity=.85));return map_layout(fig,g.lat,g.lon,style)
 
 def map_lines(g,lookup,metric,style):
