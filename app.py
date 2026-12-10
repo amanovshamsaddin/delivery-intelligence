@@ -12,7 +12,6 @@ st.set_page_config(page_title='Delivery Intelligence',page_icon='🚗',layout='w
 TEAL='#167C74';NAVY='#17324A';GOLD='#D99B46';GREY='#A0ADB7';BLUE='#698CA9'
 px.defaults.template='plotly_white';px.defaults.color_discrete_sequence=[TEAL,GOLD,BLUE,GREY,NAVY]
 st.markdown('''<style>.block-container{max-width:1600px;padding-top:2rem;padding-bottom:3rem}[data-testid="stMetric"]{border:1px solid #DDE5E6;padding:14px;border-radius:10px;background:white}[data-testid="stMetricValue"]{font-size:1.75rem;color:#17324A}h1,h2,h3{letter-spacing:-.03em}</style>''',unsafe_allow_html=True)
-@st.cache_data
 def read(name):return pd.read_csv(ROOT/(name+'.csv'))
 def money(x):return f'${x:,.2f}' if np.isfinite(x) else '—'
 def num(x,d=0):return f'{x:,.{d}f}'
