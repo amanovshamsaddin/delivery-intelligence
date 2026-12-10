@@ -1,0 +1,20 @@
+{
+  "activities": 1105,
+  "suburbs": 73,
+  "streets": 691,
+  "matched": 1085,
+  "published_streets": 87,
+  "published_street_activities": 400,
+  "merchant_labels": 308,
+  "promotion_events": 230,
+  "toll_records": 5,
+  "toll_total": 5.13,
+  "remaining_review": 0,
+  "remaining_review_gap": 0.0,
+  "daily_component_gap": 0.0,
+  "detail_component_gap": -0.0,
+  "duplicate_ids": 3,
+  "nonpositive_distance": 0,
+  "nonpositive_duration": 0,
+  "min_count": 3
+}
