@@ -132,55 +132,85 @@ elif page=='Have I Served You?':
         if words:
             words[-1] = aliases.get(words[-1], words[-1])
         return ' '.join(words)
-
     query = st.text_input(
         'What is your street name?',
-        placeholder='e.g. Wellington Road'
+        placeholder='Start typing a street name...',
+        help='Enter the first few letters and press Enter.'
     )
 
-    if query.strip():
+    search = normalise_street(query)
+
+    if len(search) >= 2:
         matches = streets[
             streets.street_label.map(normalise_street)
-            == normalise_street(query)
-        ]
+            .str.startswith(search, na=False)
+        ].copy()
 
         if not matches.empty:
-            suburb = st.selectbox(
-                'Which suburb?',
-                sorted(matches.suburb.unique())
+            matches['label'] = (
+                matches.street_label + ', ' + matches.suburb
             )
 
-            result = matches[matches.suburb == suburb].copy()
-            visits = int(result.activities.sum())
+            options = sorted(matches.label.unique())
 
-            st.success("Yes! I've delivered to your street! 🎉")
-            st.metric('Recorded deliveries to your street', visits)
+            st.caption(f'{len(options)} matching streets found')
 
-            result['label'] = result.street_label + ' · ' + result.suburb
-
-            fig = map_points(
-                result, 'activities', 'carto-darkmatter', True
-            )
-            fig.update_layout(
-                map_zoom=15,
-                height=500,
-                coloraxis_showscale=False
+            selected = st.selectbox(
+                'Did you mean one of these streets?',
+                options,
+                index=None,
+                placeholder='Confirm your street...',
+                key=f'street_search_{search}'
             )
 
-            st.plotly_chart(
-                fig,
-                width='stretch',
-                theme=None,
-                config={'displaylogo': False, 'scrollZoom': True}
-            )
+            if selected:
+                result = matches[
+                    matches.label == selected
+                ].copy()
+
+                visits = int(result.activities.sum())
+
+                st.success(
+                    "Yes! I've delivered to this street! 🎉"
+                )
+
+                st.metric('Recorded delivery activities', visits)
+
+                fig = map_points(
+                    result, 'activities',
+                    'carto-darkmatter', True
+                )
+
+                fig.update_layout(
+                    map_zoom=15,
+                    height=500,
+                    coloraxis_showscale=False
+                )
+
+                st.plotly_chart(
+                    fig,
+                    width='stretch',
+                    theme=None,
+                    config={
+                        'displaylogo': False,
+                        'scrollZoom': True
+                    }
+                )
 
         else:
-            st.info("Nope! Not in my mapped delivery history yet. Maybe one day! 😄")
+            st.info(
+                "Nope! No matching street in my mapped "
+                "delivery history yet. Maybe one day! 😄"
+            )
+
+    elif query:
+        st.caption('Enter at least two letters.')
 
     st.caption(
         'Street-level delivery history only. '
-        'No house numbers or customer information. '
-        'A street match does not confirm delivery to your household.'
+        'Street points represent road midpoints, '
+        'not customer addresses. '
+        'A match does not confirm delivery to your household.'
     )
 elif page=='Merchants':
     st.subheader('Merchant intelligence');st.caption('All published dates · branch names normalised conservatively; groups below three activities omitted.')
