@@ -12,7 +12,6 @@ st.set_page_config(page_title='Delivery Intelligence',page_icon='🚗',layout='w
 TEAL='#167C74';NAVY='#17324A';GOLD='#D99B46';GREY='#A0ADB7';BLUE='#698CA9'
 px.defaults.template='plotly_white';px.defaults.color_discrete_sequence=[TEAL,GOLD,BLUE,GREY,NAVY]
 st.markdown('''<style>.block-container{max-width:1600px;padding-top:2rem;padding-bottom:3rem}[data-testid="stMetric"]{border:1px solid #DDE5E6;padding:14px;border-radius:10px;background:white}[data-testid="stMetricValue"]{font-size:1.75rem;color:#17324A}h1,h2,h3{letter-spacing:-.03em}</style>''',unsafe_allow_html=True)
-@st.cache_data
 def read(name):return pd.read_csv(ROOT/(name+'.csv'))
 def money(x):return f'${x:,.2f}' if np.isfinite(x) else '—'
 def num(x,d=0):return f'{x:,.{d}f}'
@@ -34,7 +33,7 @@ if not (ROOT/'metadata.json').exists():st.error('No prepared public dataset. Run
 meta=json.loads((ROOT/'metadata.json').read_text());daily=read('daily');daily['date']=pd.to_datetime(daily.date)
 with st.sidebar:
     st.title('Delivery Intelligence');st.caption('MELBOURNE · PERSONAL ANALYTICS')
-    page=st.radio('Explore',['Overview','Time & earnings','Melbourne map','Merchants','Promotions','Cost & projections','Data quality'])
+    page=st.radio('Explore',['Overview','Time & earnings','Melbourne map','Have I Served You?','Merchants','Promotions','Cost & projections','Data quality'])
     lo,hi=daily.date.min().date(),daily.date.max().date();dates=st.date_input('Financial date range',(lo,hi),min_value=lo,max_value=hi,help='Applies to Overview and financial projections. Geographic, merchant, time and audit summaries use the entire published period.')
     if len(dates)!=2:st.info('Select both dates.');st.stop()
     st.divider();st.subheader('Cost assumptions')
@@ -103,6 +102,116 @@ elif page=='Time & earnings':
     st.subheader('Working patterns');st.caption('All published dates · weekday/hour groups below three activities are suppressed.')
     g=read('time');days=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];metric=st.selectbox('Calendar heatmap',['activities','earnings','avg_earnings','earnings_hour'],format_func=METRICS.get);v=g.pivot(index='weekday',columns='hour',values=metric).reindex(index=days,columns=range(24));fig=go.Figure(go.Heatmap(z=v.values,x=[f'{i:02d}:00' for i in range(24)],y=days,colorscale='Teal',hovertemplate='%{y} %{x}<br>%{z:,.2f}<extra></extra>'));fig.update_yaxes(autorange='reversed');chart(fig,430,False)
     st.subheader('Daypart efficiency');table(display(rates(read('daypart'),cost).sort_values('activities',ascending=False),['daypart']));st.subheader('Daily financial summary · selected dates');table(d.round(2).sort_values('date',ascending=False))
+elif page=='Have I Served You?':
+    import re
+
+    st.header('🚗 Have I Served You?')
+    st.write("Have I ever delivered to your street in Melbourne? Let's find out!")
+
+    streets = read('streets')
+
+    def normalise_street(value):
+        value = re.sub(r'[^a-z0-9 ]', '', str(value).lower())
+        words = value.split()
+        aliases = {
+            'st': 'street',
+            'rd': 'road',
+            'ave': 'avenue',
+            'ct': 'court',
+            'dr': 'drive',
+            'cres': 'crescent',
+            'pl': 'place',
+            'blvd': 'boulevard',
+            'ln': 'lane',
+            'cl': 'close',
+            'pde': 'parade',
+            'tce': 'terrace',
+            'hwy': 'highway',
+            'gr': 'grove'
+        }
+        if words:
+            words[-1] = aliases.get(words[-1], words[-1])
+        return ' '.join(words)
+    query = st.text_input(
+        'What is your street name?',
+        placeholder='Start typing a street name...',
+        help='Enter the first few letters and press Enter.'
+    )
+
+    search = normalise_street(query)
+
+    if len(search) >= 2:
+        matches = streets[
+            streets.street_label.map(normalise_street)
+            .str.startswith(search, na=False)
+        ].copy()
+
+        if not matches.empty:
+            matches['label'] = (
+                matches.street_label + ', ' + matches.suburb
+            )
+
+            options = sorted(matches.label.unique())
+
+            st.caption(f'{len(options)} matching streets found')
+
+            selected = st.selectbox(
+                'Did you mean one of these streets?',
+                options,
+                index=None,
+                placeholder='Confirm your street...',
+                key=f'street_search_{search}'
+            )
+
+            if selected:
+                result = matches[
+                    matches.label == selected
+                ].copy()
+
+                visits = int(result.activities.sum())
+
+                st.success(
+                    "Yes! I've delivered to this street! 🎉"
+                )
+
+                st.metric('Recorded delivery activities', visits)
+
+                fig = map_points(
+                    result, 'activities',
+                    'carto-darkmatter', True
+                )
+
+                fig.update_layout(
+                    map_zoom=15,
+                    height=500,
+                    coloraxis_showscale=False
+                )
+
+                st.plotly_chart(
+                    fig,
+                    width='stretch',
+                    theme=None,
+                    config={
+                        'displaylogo': False,
+                        'scrollZoom': True
+                    }
+                )
+
+        else:
+            st.info(
+                "Nope! No matching street in my mapped "
+                "delivery history yet. Maybe one day! 😄"
+            )
+
+    elif query:
+        st.caption('Enter at least two letters.')
+
+    st.caption(
+        'Street-level delivery history only. '
+        'Street points represent road midpoints, '
+        'not customer addresses. '
+        'A match does not confirm delivery to your household.'
+    )
 elif page=='Merchants':
     st.subheader('Merchant intelligence');st.caption('All published dates · branch names normalised conservatively; groups below three activities omitted.')
     g=rates(read('merchants'),cost);search=st.text_input('Search merchant');minimum=st.slider('Minimum activity count',3,30,3);metric=st.selectbox('Rank by',['activities','earnings','earnings_hour','earnings_km','avg_minutes'],format_func=METRICS.get);g=g[g.activities.ge(minimum)&g.merchant.str.contains(search,case=False,regex=False,na=False)].sort_values(metric,ascending=False)
